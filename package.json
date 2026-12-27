@@ -1,0 +1,8 @@
+{
+  "name":"dsh-gpt-wake","version":"1.0.0","type":"module","license":"MIT",
+  "description":"GPT Wake · Schedule short Codex requests after quota resets",
+  "exports":{".":"./index.js","./client":"./client.js","./core":"./core.js","./locale/*.json":"./locale/*.json","./icon":"./icon.svg"},
+  "files":["index.js","client.js","core.js","codex.js","cli.js","locale","icon.svg","cordis.patch.yml"],
+  "engines":{"node":">=22"},"scripts":{"test":"node test.js"},
+  "dsh":{"bundle":{"patch":"./cordis.patch.yml"},"client":{"platform":"web","inject":["slots"]}}
+}

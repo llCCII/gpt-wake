@@ -1,0 +1,3 @@
+- insert:
+    - id: gpt-wake
+      name: dsh-gpt-wake

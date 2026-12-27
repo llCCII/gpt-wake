@@ -1,0 +1,7 @@
+node_modules/
+*.sqlite*
+.env*
+auth.json
+settings.json
+*.log
+*.tgz
