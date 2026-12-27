@@ -44,5 +44,27 @@ const b=engine(dir,()=>list,()=>now)
 const views=await Promise.all([e.run('auto'),b.run('auto')]);assert.equal(calls,1)
 assert.ok(views.some(v=>v.rows[0].status==='已确认新周期'));assert.ok(!JSON.stringify(views).includes('test-only'))
 e.close();b.close()
+// Import cold, delay slots and React, then verify rollback and hot disposal.
+let registration,provide,dispose,ready=false,tries=0,failIcon=true
+const active=new Set()
+globalThis.window={__ModuleLoader__:{load:r=>{registration=r}}}
+await import('./client.js')
+assert.equal(registration.id,'dsh-gpt-wake')
+const plugin=registration.factory(spec=>{
+  tries++;if(!ready||spec!=='react')throw Error('not seeded')
+  return {createElement(){throw Error('rendered during boot')}}
+})
+plugin.apply({inject(names,fn){assert.deepEqual(names,['slots']);provide=fn}})
+assert.equal(tries,0)
+const ui={effect(fn){dispose=fn()},slots:{inject(name,fn){fn();return ()=>active.delete(name)},register({name}){
+  if(name==='sidebar.panellist'&&failIcon){failIcon=false;throw Error('slot not ready')}
+  assert.ok(!active.has(name));active.add(name)
+}}}
+const pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+provide(ui);assert.equal(tries,0);await pause(30);assert.equal(tries,1);ready=true
+await pause(300);assert.equal(active.size,0);await pause(550)
+assert.deepEqual([...active],['main','sidebar.panellist']);dispose();assert.equal(active.size,0)
+provide(ui);dispose();await pause(20);assert.equal(tries,3);delete globalThis.window
+console.log('PASS cold import, delayed slots/React, partial rollback, disposal')
 for(const file of ['package.json','locale/en.json','locale/zh.json'])JSON.parse(readFileSync(new URL(file,import.meta.url)))
 console.log('PASS time boundaries, reset scheduling, exclusions, invalid settings, login, timeout, restart, concurrency, DSH discovery, SSE, confirmation, privacy, metadata; simulated sends:',sent,'mock POST:',calls)

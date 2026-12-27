@@ -1,5 +1,6 @@
-window.__ModuleLoader__.load({id:'dsh-gpt-wake',factory(require){
-  const R=require('react'),h=R.createElement,id='gpt-wake'
+;window.__ModuleLoader__.load({id:'dsh-gpt-wake',factory(require){
+  const id='gpt-wake'
+  let R,h
   const date=t=>t?new Date(t).toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}):'—'
   const pct=x=>x==null?'—':x+'%'
   function Icon({size}){return h('svg',{width:size,height:size,viewBox:'0 0 24 24',fill:'none',stroke:'currentColor',strokeWidth:1.8},h('path',{d:'M9 3a9.5 9.5 0 1 0 8 1M14 2 7 13h5l-2 9 7-12h-5Z'}))}
@@ -32,8 +33,39 @@ window.__ModuleLoader__.load({id:'dsh-gpt-wake',factory(require){
         h('p',null,button('save','保存设置'),button('check','立即检查'),button('wake','唤醒可用账号'),h('span',{role:'status'},msg||(dirty?'有未保存的设置':''))),
         h('details',null,h('summary',null,'运行记录 · 最近 60 条'),...s.events.map((e,i)=>h('p',{key:i},date(e.t),e.label,e.status)))))
   }
-  return {name:'dsh-gpt-wake',inject:['slots'],apply(ctx){
-    for(const [opts,component] of [[{name:'sidebar.panellist',id,order:35.5,label:()=> 'GPT Wake'},Icon],[{name:'main',key:id},Page]])
-      ctx.effect(()=>ctx.slots.inject(opts.name,()=>{ctx.slots.register(opts,component);return ()=>{}}))
+  // Keep UI work outside the required client graph's import and activation path.
+  function mount(ctx){
+    ctx.effect(()=>{
+      let timer,disposed=false,attempt=0
+      const cleanups=[]
+      function clear(){
+        for(const off of cleanups.splice(0).reverse())try{off()}catch(e){console.warn('[GPT Wake] detach',e)}
+      }
+      function attach(){
+        if(disposed)return
+        try{
+          R=require('react');h=R.createElement
+          if(typeof h!=='function')throw Error('React not ready')
+          const slots=ctx.slots
+          for(const [opts,component] of [[{name:'main',key:id},Page],[{name:'sidebar.panellist',id,order:35.5,label:()=> 'GPT Wake'},Icon]]){
+            const off=slots.inject(opts.name,()=>{
+              if(!disposed)slots.register(opts,component)
+              return ()=>{}
+            })
+            if(typeof off==='function')cleanups.push(off)
+          }
+        }catch(e){
+          clear()
+          if(attempt<4)timer=setTimeout(attach,250*2**attempt++)
+          else console.warn('[GPT Wake] panel unavailable',e)
+        }
+      }
+      timer=setTimeout(attach,0)
+      return ()=>{disposed=true;clearTimeout(timer);clear()}
+    })
+  }
+  return {name:'dsh-gpt-wake',apply(ctx){
+    if(typeof ctx.inject==='function')ctx.inject(['slots'],mount)
+    else mount(ctx)
   }}
-}})
+}});
